@@ -1,0 +1,23 @@
+{
+  "conflicting_facility_rows": 0,
+  "unmatched_facility_years": 479,
+  "run_id": "2026-12-08T13:12:52.453215+00:00",
+  "raw_emissions": 32649,
+  "raw_parents": 45862,
+  "clean_facilities": 32649,
+  "company_years": 12634,
+  "allocated_rows": 35721,
+  "rejected_emissions": 0,
+  "rejected_parents": 788,
+  "seconds": 25.794,
+  "status": "complete",
+  "years": [
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+  ],
+  "emissions_sha256": "895349c8008b7962dba68659c8187cec6b340d68be84ccb3f0e7fb6037bf8345",
+  "parents_sha256": "5613dd8454b08deb160e3f1dec18c1a9b45464bc0ef8453c97989ea0d4fdbce2"
+}
