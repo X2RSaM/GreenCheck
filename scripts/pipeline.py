@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 from pymongo import MongoClient
 from pymongo import ReplaceOne
 
+ROOT = Path(__file__).resolve().parent.parent
 BASE = 'https://www.epa.gov/system/files/other-files/2024-10/'
 EMISSIONS_URL = BASE + '2023_data_summary_spreadsheets.zip'
 PARENTS_URL = BASE + 'ghgp_data_parent_company.xlsb'
@@ -195,7 +196,7 @@ def save(db, name, frame, run_id):
 
 # Run the complete workflow.
 def main():
-    load_dotenv()
+    load_dotenv(ROOT / '.env')
     parser = argparse.ArgumentParser()
     parser.add_argument('--start', type=int, default=2019)
     parser.add_argument('--end', type=int, default=2023)
@@ -205,8 +206,8 @@ def main():
     args = parser.parse_args()
     years = set(range(args.start, args.end + 1))
     assert years and max(years) <= 2023, 'Default release ends in 2023'
-    folder = Path('data')
-    folder.mkdir(exist_ok=True)
+    folder = ROOT / 'data' / 'raw'
+    folder.mkdir(parents=True, exist_ok=True)
     e = download(args.emissions_url, folder / 'emissions.zip')
     p = download(args.parents_url, folder / 'parents.xlsb')
     ed = hashlib.sha256(e).hexdigest()
@@ -261,7 +262,7 @@ def main():
     save(db, 'emissions_clean', c, run_id)
     audit = dict(stats, run_id=run_id, raw_emissions=db.emissions_raw.count_documents(eq), raw_parents=db.parent_companies_raw.count_documents(pq), clean_facilities=len(f), company_years=len(c), allocated_rows=len(j), rejected_emissions=len(fr), rejected_parents=len(pr), seconds=round(time.perf_counter() - start, 3), status='complete', years=sorted(years), emissions_sha256=ed, parents_sha256=pdig)
     db.emissions_processing_logs.insert_one(audit.copy())
-    Path('run_summary.json').write_text(json.dumps(audit, indent=2))
+    (ROOT / 'run_summary.json').write_text(json.dumps(audit, indent=2))
     print(json.dumps(audit, indent=2))
     client.close()
 if __name__ == '__main__':

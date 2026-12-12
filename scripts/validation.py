@@ -14,7 +14,8 @@ from pipeline import ID, YEAR, PARENT, SHARE, column, number, clean_parents
 
 KEYS = ['facility_id', 'reporting_year']
 COMPANY_KEYS = ['company_key', 'reporting_year']
-OUTPUT = Path('validation_outputs')
+ROOT = Path(__file__).resolve().parent.parent
+OUTPUT = ROOT / 'outputs' / 'validation'
 
 
 def read_collection(db, name, query):
@@ -81,16 +82,16 @@ def unmatched_facilities(facilities, allocated, parents, raw_parents, years):
 
 
 def main():
-    load_dotenv()
+    load_dotenv(ROOT / '.env')
     uri = os.getenv('MONGO_URI')
     if not uri:
         raise ValueError('Set MONGO_URI in .env')
-    audit = json.loads(Path('run_summary.json').read_text())
+    audit = json.loads((ROOT / 'run_summary.json').read_text())
     if audit['status'] != 'complete':
         raise ValueError('Select a completed pipeline run')
     years = set(audit['years'])
     query = {'run_id': audit['run_id']}
-    OUTPUT.mkdir(exist_ok=True)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
 
     with MongoClient(uri, serverSelectionTimeoutMS=5000) as client:
         client.admin.command('ping')

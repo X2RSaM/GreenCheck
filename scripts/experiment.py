@@ -5,9 +5,9 @@ from statistics import median
 
 import pandas as pd
 import matplotlib.pyplot as plt
-from analysis import load_data, BASE
+from analysis import load_data, ROOT
 
-OUTPUT = BASE / 'experiment_outputs'
+OUTPUT = ROOT / 'outputs' / 'experiment'
 KEYS = ['facility_id', 'reporting_year']
 COMPANY_KEYS = ['company_key', 'reporting_year']
 DIRECT = 'direct_emissions_co2e'
@@ -70,7 +70,7 @@ def evaluate(name, reference, assigned, runtime, company_count):
 
 def main():
     stored, facilities, ownership, summary = load_data()
-    OUTPUT.mkdir(exist_ok=True)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     # Same facility-year population for all three methods.
     matched_keys = ownership[KEYS].drop_duplicates()
     matched = facilities.merge(matched_keys, on=KEYS, validate='one_to_one')

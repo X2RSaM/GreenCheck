@@ -10,16 +10,17 @@ from dotenv import load_dotenv
 from pymongo import MongoClient
 
 BASE = Path(__file__).resolve().parent
-OUTPUT = BASE / 'analysis_outputs'
+ROOT = BASE.parent
+OUTPUT = ROOT / 'outputs' / 'analysis'
 EMISSIONS = 'total_emissions_co2e'
 YEAR = 'reporting_year'
 
 
 def load_data():
     # Use only the successful, validated pipeline run.
-    summary = json.loads((BASE / 'run_summary.json').read_text())
+    summary = json.loads((ROOT / 'run_summary.json').read_text())
     run_id = summary['run_id']
-    load_dotenv(BASE / '.env')
+    load_dotenv(ROOT / '.env')
     uri = os.getenv('MONGO_URI')
     if not uri:
         raise ValueError('Set MONGO_URI in .env')
@@ -131,7 +132,7 @@ def company_trends(companies, years):
 
 
 def main():
-    OUTPUT.mkdir(exist_ok=True)
+    OUTPUT.mkdir(parents=True, exist_ok=True)
     companies, facilities, allocations, run = load_data()
     years = sorted(run['years'])
     annual = annual_analysis(companies, facilities, allocations)
