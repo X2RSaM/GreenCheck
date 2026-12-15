@@ -10,17 +10,9 @@ REVENUE_ORDER = [
 ]
 # first_name = list(doc["revenue_facts"].keys())[0]
 # print(doc["revenue_facts"][first_name][0]).  For testing purpose i used it 
-def annual_revenue(revenue_facts):
-    chosen_name = None
-    for name in REVENUE_ORDER:
-        if name in revenue_facts:
-            chosen_name = name
-            break
-    if chosen_name is None:
-        return {}
-    
+def best_per_year(entries):
     best = {}
-    for entry in revenue_facts[chosen_name]:
+    for entry in entries:
         if entry["form"] == "10-K" and entry["fp"] == "FY":
             if "start" not in entry:
                 continue
@@ -31,6 +23,16 @@ def annual_revenue(revenue_facts):
                     best[year] = entry
     return best
 
+def annual_revenue(revenue_facts):
+    final = {}
+    for name in REVENUE_ORDER:
+        entries = revenue_facts.get(name, [])
+        per_year = best_per_year(entries)
+        for year in per_year:
+            if year not in final:
+                per_year[year]["concept"] = name
+                final[year] = per_year[year]
+    return final
 
 
 def main():
@@ -47,6 +49,9 @@ def main():
                 "year": year,
                 "revenue_usd": entry["val"],
                 "filed": entry["filed"],
+                "concept": entry["concept"],
+                "period_start": entry["start"],
+                "period_end": entry["end"],
             }
             fin_col.update_one({"cik": record["cik"], "year": year}, {"$set": record}, upsert=True)
     print("Financial records:", fin_col.count_documents({}))
