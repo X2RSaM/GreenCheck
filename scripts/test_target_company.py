@@ -16,14 +16,12 @@ if company:
     print ("CIK: ", company.get("cik"))
 
 
-    latest_filing = company["filings_10k"][0]
+    print("Available 10-K filing")
+    print("----")
+    for filing in company ["filings_10k"]:
 
-    print ("Latest 10k filing")
-    print ("----")
-    print ("Filing date: ", latest_filing.get("filing_date"))
-    print ("Report date: ", latest_filing.get("report_date"))
-    print ("Accession number: ", latest_filing.get("accession_number"))
-    print ("Document: ", latest_filing.get("primary_document"))
-
-else:
-    print("no matching with 10k filing")
+        print ("Filing date: ", filing.get("filing_date"))
+        print ("Report date: ", filing.get("report_date"))
+        print ("Accession number: ", filing.get("accession_number"))
+        print ("Document: ", filing.get("primary_document"))
+        print("---")
