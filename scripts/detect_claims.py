@@ -68,7 +68,8 @@ def process_paragraph_batch(
         climate_model,
         BATCH_SIZE
     )
-
+    if len(climate_results) != len(climate_candidates):
+        raise ValueError("Climate prediction count does not match candidate paragraph count")
     climate_paragraphs = []
 
     for paragraph, is_climate in zip(
@@ -112,7 +113,9 @@ def process_paragraph_batch(
         claim_model,
         BATCH_SIZE
     )
-
+    if len(claim_results) != len(sentence_records):
+        raise ValueError("Claim prediction count does not match sentence count")
+   
     # Collect sentences predicted to be claims
     claim_texts = []
     claim_positions = []
@@ -125,7 +128,7 @@ def process_paragraph_batch(
             claim_texts.append(sentence_texts[position])
             claim_positions.append(position)
 
-            counts["claims"] += 1
+            counts["predicted_claims"] += 1
 
     # Classify target type only for predicted claims
     target_results = []
@@ -137,6 +140,10 @@ def process_paragraph_batch(
             target_model,
             BATCH_SIZE
         )
+    if len(target_results) != len(claim_texts):
+        raise ValueError("Target prediction count does not match claim count")
+
+    target_by_position = dict(zip(claim_positions, target_results))
 
     # Store all climate sentences and their predictions
     for position in range(len(sentence_records)):
@@ -149,12 +156,9 @@ def process_paragraph_batch(
 
         target_type = "none"
 
-        # Find the target type for sentences predicted as claims
+            
         if is_claim:
-
-            claim_position = claim_positions.index(position)
-            target_type = target_results[claim_position]
-
+            target_type = target_by_position[position]
         baseline_is_claim = keyword_baseline(sentence)
 
         claim_document = {
@@ -217,51 +221,48 @@ def main():
         "processed": 0,
         "climate": 0,
         "sentences": 0,
-        "claims": 0,
+        "predicted_claims": 0,
         "skipped": 0,
         "failed": 0
     }
 
-    # Read at first 32 paragraphs from MongoDB
-    #paragraphs = paragraphs_collection.find().limit(32)
+    
 
-    paragraphs = paragraphs_collection.find(
-    {
+    # Search for paragraphs containing climate-related keywords
+    search_filter = {
         "text": {
             "$regex": "climate|emission|greenhouse|ghg|carbon|net zero|renewable|co2|decarbon|scope 1|scope 2|scope 3",
             "$options": "i"
         }
     }
-)
-    paragraph_batch = []
 
-    for paragraph in paragraphs:
+    print("STARTING BATCH PROCESSING...")
 
-        paragraph_batch.append(paragraph)
+    # Remember the last paragraph processed
+    last_id = None
 
-        # Process a batch when it reaches 32 paragraphs
-        if len(paragraph_batch) == BATCH_SIZE:
+    batch_number = 0
 
-            try:
-                process_paragraph_batch(
-                    paragraph_batch,
-                    climate_model,
-                    claim_model,
-                    target_model,
-                    claims_collection,
-                    counts
-                )
+    while True:
 
-            except Exception as error:
+        # Build the query for the next batch
+        current_filter = search_filter.copy()
 
-                counts["failed"] += len(paragraph_batch)
+        if last_id is not None:
+            current_filter["_id"] = {"$gt": last_id}
 
-                print("ERROR PROCESSING BATCH:", error)
+        # Fetch only 32 paragraphs at a time
+        paragraph_batch = list(
+            paragraphs_collection.find(current_filter)
+            .sort("_id", 1)
+            .limit(BATCH_SIZE)
+        )
 
-            paragraph_batch = []
+        # Stop when no more paragraphs are available
+        if not paragraph_batch:
+            break
 
-    # Process any remaining paragraphs
-    if paragraph_batch:
+        batch_number += 1
 
         try:
             process_paragraph_batch(
@@ -277,7 +278,20 @@ def main():
 
             counts["failed"] += len(paragraph_batch)
 
-            print("ERROR PROCESSING FINAL BATCH:", error)
+            print("ERROR PROCESSING BATCH:", error)
+            raise
+        
+        # Move forward to the last paragraph in this batch
+        last_id = paragraph_batch[-1]["_id"]
+
+        # Display progress every 100 batches
+        if batch_number % 100 == 0:
+
+            print(
+                "BATCHES PROCESSED:", batch_number,
+                "| PARAGRAPHS PROCESSED:", counts["processed"],
+                "| PREDICTED CLAIMS FOUND:", counts["predicted_claims"]
+            )
 
     # Display the final summary
     print("\n---- CLAIM DETECTION SUMMARY ----")
@@ -285,7 +299,7 @@ def main():
     print("PARAGRAPHS PROCESSED:", counts["processed"])
     print("CLIMATE PARAGRAPHS:", counts["climate"])
     print("SENTENCES PROCESSED:", counts["sentences"])
-    print("CLAIMS FOUND:", counts["claims"])
+    print("PREDICTED CLAIMS FOUND:", counts["predicted_claims"])
     print("PARAGRAPHS SKIPPED:", counts["skipped"])
     print("PARAGRAPHS FAILED:", counts["failed"])
 
