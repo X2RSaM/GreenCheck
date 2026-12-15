@@ -8,3 +8,4 @@ scripts/data/
 outputs/
 run_summary.json
 *.gz
+*.json
