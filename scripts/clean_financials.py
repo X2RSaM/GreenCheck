@@ -1,0 +1,55 @@
+from ingest_companies import get_collection
+from datetime import date
+
+REVENUE_ORDER = [
+    "Revenues",
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "SalesRevenueNet",
+    "RegulatedAndUnregulatedOperatingRevenue",
+    "ElectricUtilityRevenue",
+]
+# first_name = list(doc["revenue_facts"].keys())[0]
+# print(doc["revenue_facts"][first_name][0]).  For testing purpose i used it 
+def annual_revenue(revenue_facts):
+    chosen_name = None
+    for name in REVENUE_ORDER:
+        if name in revenue_facts:
+            chosen_name = name
+            break
+    if chosen_name is None:
+        return {}
+    
+    best = {}
+    for entry in revenue_facts[chosen_name]:
+        if entry["form"] == "10-K" and entry["fp"] == "FY":
+            if "start" not in entry:
+                continue
+            days = (date.fromisoformat(entry["end"]) - date.fromisoformat(entry["start"])).days
+            if 350 <= days <= 380:
+                year = int(entry["end"][:4])
+                if year not in best or entry["filed"] > best[year]["filed"]:
+                    best[year] = entry
+    return best
+
+
+
+def main():
+    facts_col = get_collection("edgar_facts_raw")
+
+    fin_col = get_collection("financials")
+    fin_col.create_index([("cik", 1), ("year", 1)], unique=True)
+    for doc in facts_col.find({}):
+        best = annual_revenue(doc.get("revenue_facts", {}))
+        for year in best:
+            entry = best[year]
+            record = {
+                "cik": doc["cik"],
+                "year": year,
+                "revenue_usd": entry["val"],
+                "filed": entry["filed"],
+            }
+            fin_col.update_one({"cik": record["cik"], "year": year}, {"$set": record}, upsert=True)
+    print("Financial records:", fin_col.count_documents({}))
+
+if __name__ == "__main__":
+    main()
