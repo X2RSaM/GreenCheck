@@ -13,11 +13,11 @@ from greencheck.claims import (
 )
 
 
-# Number of paragraphs or sentences processed in one batch
+
 BATCH_SIZE = 32
 
 
-# Model versions used in this project
+
 MODEL_VERSIONS = {
     "climate_detector": "climatebert/distilroberta-base-climate-detector",
     "environmental_claims": "climatebert/environmental-claims",
@@ -33,10 +33,7 @@ def process_paragraph_batch(
     claims_collection,
     counts
 ):
-    """
-    Process a batch of paragraphs and store sentence-level predictions.
-    """
-
+    
     climate_candidates = []
 
     # Count paragraphs and apply the keyword filter
@@ -53,11 +50,9 @@ def process_paragraph_batch(
         if contains_climate_keyword(paragraph_text):
             climate_candidates.append(paragraph)
 
-    # Stop if no paragraphs contain climate keywords
     if not climate_candidates:
         return
 
-    # Check which paragraphs are climate-related
     climate_texts = []
 
     for paragraph in climate_candidates:
@@ -81,7 +76,6 @@ def process_paragraph_batch(
             climate_paragraphs.append(paragraph)
             counts["climate"] += 1
 
-    # Split climate paragraphs into sentences
     sentence_records = []
 
     for paragraph in climate_paragraphs:
@@ -102,7 +96,6 @@ def process_paragraph_batch(
 
     counts["sentences"] += len(sentence_records)
 
-    # Predict whether each sentence contains a claim
     sentence_texts = []
 
     for record in sentence_records:
@@ -115,8 +108,7 @@ def process_paragraph_batch(
     )
     if len(claim_results) != len(sentence_records):
         raise ValueError("Claim prediction count does not match sentence count")
-   
-    # Collect sentences predicted to be claims
+
     claim_texts = []
     claim_positions = []
 
@@ -130,7 +122,6 @@ def process_paragraph_batch(
 
             counts["predicted_claims"] += 1
 
-    # Classify target type only for predicted claims
     target_results = []
 
     if claim_texts:
@@ -144,8 +135,6 @@ def process_paragraph_batch(
         raise ValueError("Target prediction count does not match claim count")
 
     target_by_position = dict(zip(claim_positions, target_results))
-
-    # Store all climate sentences and their predictions
     for position in range(len(sentence_records)):
 
         record = sentence_records[position]
@@ -156,7 +145,6 @@ def process_paragraph_batch(
 
         target_type = "none"
 
-            
         if is_claim:
             target_type = target_by_position[position]
         baseline_is_claim = keyword_baseline(sentence)
@@ -189,14 +177,11 @@ def process_paragraph_batch(
 
 def main():
 
-    # Connect to MongoDB
     db = get_db()
 
-    # Select the input and output collections
     paragraphs_collection = db["filing_paragraphs"]
     claims_collection = db["claims"]
 
-    # Create an index to prevent duplicate claim sentences
     claims_collection.create_index(
         [
             ("accession_number", 1),
@@ -206,7 +191,6 @@ def main():
         unique=True
     )
 
-    # Load the ClimateBERT models
     climate_model, claim_model, target_model = load_models()
 
     print("CLAIM DETECTION PIPELINE STARTED.")
@@ -215,8 +199,6 @@ def main():
         "PARAGRAPHS AVAILABLE:",
         paragraphs_collection.count_documents({})
     )
-
-    # Keep track of processing results
     counts = {
         "processed": 0,
         "climate": 0,
@@ -226,39 +208,29 @@ def main():
         "failed": 0
     }
 
-    
-
-    # Search for paragraphs containing climate-related keywords
     search_filter = {
         "text": {
-            "$regex": "climate|emission|greenhouse|ghg|carbon|net zero|renewable|co2|decarbon|scope 1|scope 2|scope 3",
-            "$options": "i"
+        "$regex": "climate|emission|greenhouse|ghg|carbon|net zero|renewable|co2|decarbon|scope 1|scope 2|scope 3",
+        "$options": "i"
         }
     }
 
     print("STARTING BATCH PROCESSING...")
 
-    # Remember the last paragraph processed
     last_id = None
 
     batch_number = 0
 
     while True:
-
-        # Build the query for the next batch
         current_filter = search_filter.copy()
-
         if last_id is not None:
             current_filter["_id"] = {"$gt": last_id}
 
-        # Fetch only 32 paragraphs at a time
         paragraph_batch = list(
             paragraphs_collection.find(current_filter)
             .sort("_id", 1)
             .limit(BATCH_SIZE)
         )
-
-        # Stop when no more paragraphs are available
         if not paragraph_batch:
             break
 
@@ -280,11 +252,9 @@ def main():
 
             print("ERROR PROCESSING BATCH:", error)
             raise
-        
-        # Move forward to the last paragraph in this batch
+
         last_id = paragraph_batch[-1]["_id"]
 
-        # Display progress every 100 batches
         if batch_number % 100 == 0:
 
             print(
@@ -292,8 +262,6 @@ def main():
                 "| PARAGRAPHS PROCESSED:", counts["processed"],
                 "| PREDICTED CLAIMS FOUND:", counts["predicted_claims"]
             )
-
-    # Display the final summary
     print("\n---- CLAIM DETECTION SUMMARY ----")
 
     print("PARAGRAPHS PROCESSED:", counts["processed"])
@@ -305,7 +273,6 @@ def main():
 
     print("-----")
     print("CLAIM DETECTION COMPLETED.")
-
 
 if __name__ == "__main__":
     main()
