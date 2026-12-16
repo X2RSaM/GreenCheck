@@ -22,3 +22,4 @@ urllib3==2.8.0
 scikit-learn==1.9.1
 transformers==5.27.1
 torch==2.15.0
+rapidfuzz
