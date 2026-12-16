@@ -19,3 +19,6 @@ Pygments==2.21.0
 pytest==9.2.0
 python-dateutil==2.9.0.post0
 urllib3==2.8.0
+scikit-learn==1.9.1
+transformers==5.27.1
+torch==2.15.0

@@ -33,7 +33,7 @@ def clean_html_to_text(html_content):
     Preserve paragraph breaks.
     """
 
-    soup = BeautifulSoup(html_content, "xml")
+    soup = BeautifulSoup(html_content, "html.parser")
 
     # Remove unwanted elements
     for element in soup.find_all(["table", "script", "style"]):

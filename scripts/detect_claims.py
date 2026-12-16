@@ -33,9 +33,9 @@ def process_paragraph_batch(
     claims_collection,
     counts
 ):
-    """
-    Process a batch of paragraphs and store sentence-level predictions.
-    """
+
+    #Process a batch of paragraphs and store sentence-level predictions.
+
 
     climate_candidates = []
 
@@ -115,7 +115,7 @@ def process_paragraph_batch(
     )
     if len(claim_results) != len(sentence_records):
         raise ValueError("Claim prediction count does not match sentence count")
-   
+
     # Collect sentences predicted to be claims
     claim_texts = []
     claim_positions = []
@@ -156,7 +156,7 @@ def process_paragraph_batch(
 
         target_type = "none"
 
-            
+
         if is_claim:
             target_type = target_by_position[position]
         baseline_is_claim = keyword_baseline(sentence)
@@ -226,13 +226,14 @@ def main():
         "failed": 0
     }
 
-    
+
 
     # Search for paragraphs containing climate-related keywords
+
     search_filter = {
         "text": {
-            "$regex": "climate|emission|greenhouse|ghg|carbon|net zero|renewable|co2|decarbon|scope 1|scope 2|scope 3",
-            "$options": "i"
+        "$regex": "climate|emission|greenhouse|ghg|carbon|net zero|renewable|co2|decarbon|scope 1|scope 2|scope 3",
+        "$options": "i"
         }
     }
 
@@ -280,7 +281,7 @@ def main():
 
             print("ERROR PROCESSING BATCH:", error)
             raise
-        
+
         # Move forward to the last paragraph in this batch
         last_id = paragraph_batch[-1]["_id"]
 
