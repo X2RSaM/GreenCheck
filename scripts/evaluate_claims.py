@@ -18,18 +18,11 @@ from greencheck.claims import (
     keyword_baseline
 )
 
-
-# Project folders
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
 DATA_FILE = PROJECT_ROOT / "data" / "environmental_claims_test.json"
-
 RESULTS_DIR = PROJECT_ROOT / "analysis_results"
-
 RESULTS_DIR.mkdir(exist_ok=True)
 
-
-# Load expert-labelled test data
 with open(DATA_FILE, "r", encoding="utf-8") as file:
     dataset = json.load(file)
 
@@ -38,14 +31,10 @@ true_labels = [int(item["label"]) for item in dataset]
 
 print("TEST SENTENCES:", len(texts))
 
-
-# Load ClimateBERT models
 print("\n--LOADING MODELS--")
 
 _, claim_model, _ = load_models()
 
-
-# ClimateBERT predictions
 print("\n--RUNNING CLIMATEBERT--")
 
 claim_results = detect_claim_batch(
@@ -59,8 +48,6 @@ climatebert_predictions = [
     for is_claim, score in claim_results
 ]
 
-
-# Keyword baseline predictions
 print("\n--RUNNING KEYWORD BASELINE--")
 
 baseline_predictions = [
@@ -68,8 +55,6 @@ baseline_predictions = [
     for text in texts
 ]
 
-
-# Calculate evaluation metrics
 def evaluate_model(name, predictions):
 
     results = {
@@ -109,8 +94,6 @@ def evaluate_model(name, predictions):
 
     return results
 
-
-# Evaluate both approaches
 climatebert_results = evaluate_model(
     "ClimateBERT",
     climatebert_predictions
@@ -121,8 +104,6 @@ baseline_results = evaluate_model(
     baseline_predictions
 )
 
-
-# Save metrics to CSV
 results = [
     climatebert_results,
     baseline_results
@@ -145,8 +126,6 @@ with open(csv_file, "w", newline="", encoding="utf-8") as file:
     writer.writeheader()
     writer.writerows(results)
 
-
-# Save detailed predictions
 predictions_file = RESULTS_DIR / "claims_test_predictions.csv"
 
 with open(predictions_file, "w", newline="", encoding="utf-8") as file:
@@ -171,7 +150,6 @@ with open(predictions_file, "w", newline="", encoding="utf-8") as file:
             model_pred,
             baseline_pred
         ])
-
 
 print("\nEVALUATION COMPLETED SUCCESSFULLY.")
 print("METRICS SAVED:", csv_file)
