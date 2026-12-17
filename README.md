@@ -74,6 +74,36 @@ The first integration command is read-only and writes `integration_outputs/` CSV
 
 GreenCheck compares absolute facility-attributed emissions and revenue-adjusted emissions intensity across consecutive years. It studies environmental claim rates with Pearson/Spearman correlations, increase thresholds (0%, 5%, 10%, 20%) and both metrics' agreement. Robustness analysis tests outlier sensitivity, 28-company balanced-panel results, Cohen’s Kappa, Jaccard similarity, and specific net-zero/reduction-target signals. The analysis is exploratory and does **not** assess accuracy against verified greenwashing labels.
 
+## Interactive company-year query
+
+After running `integration.py --write`, GreenCheck can answer user-provided
+company/year queries directly from the validated MongoDB integration snapshot:
+
+```powershell
+python scripts/query_greencheck.py
+python scripts/query_greencheck.py --list
+python scripts/query_greencheck.py --company "DUKE ENERGY" --year 2023
+python scripts/query_greencheck.py --company "0000004904" --year 2022 --json
+python -m unittest scripts/test_query_greencheck.py
+```
+
+The interactive mode asks for a company name (or SEC CIK) and optional year.
+It returns reported US EPA facility emissions, SEC revenue, emissions intensity,
+ClimateBERT environmental claim indicators and a year-on-year screening category
+when the previous year is comparable. It handles unknown companies, missing
+revenue, missing AI results, zero baselines, structural changes and unavailable
+MongoDB. It does not infer a greenwashing label from an emissions increase.
+
+Input: Company name/CIK and year. Output: matching integrated database record,
+claim counts, emissions figures, optional trend, clear limitations. The result
+retrieves previously computed ClimateBERT model labels; the interface does not
+run new ClimateBERT inference at query time.
+
+Requirements: MONGO_URI and MONGO_DB in the root .env, a published
+integration_outputs/integration_summary.json, and the matching
+MongoDB greencheck_integrated collection. Run from repository root.
+
+
 ## Reproducibility and limitations
 
 - Keep `run_summary.json`, integration summaries and validated snapshots aligned. Never sum processed rows across run identifiers.
