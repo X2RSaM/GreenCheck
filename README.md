@@ -38,7 +38,18 @@ The EPA pipeline ingests raw spreadsheets, cleans facility and reported-parent o
 
 ## SEC financial pipeline and ClimateBERT pipeline
 
-Sourav's SEC scripts include `scripts/ingest_companies.py`, `scripts/ingest_revenue.py` and `scripts/clean_financials.py`. Jiya's filing and claims scripts include `scripts/ingest_10k_filing.py`, `scripts/extract_10k_text.py` and `scripts/detect_claims.py`. They use modules in `src/greencheck/`. These pipelines store company metadata, XBRL financial facts, 10-K report text, extracted paragraphs and ClimateBERT classifications in MongoDB. SEC collection and download requests must respect the SEC's access policies.
+Sourav's SEC scripts download company data from the SEC EDGAR JSON API and store it in MongoDB:
+
+```bash
+cd scripts
+python ingest_companies.py    # company list + 10-K filing index -> edgar_companies_raw
+python ingest_revenue.py      # XBRL revenue facts               -> edgar_facts_raw
+python clean_financials.py    # one revenue value per company-year -> financials
+```
+
+`clean_financials.py` keeps only annual 10-K values (`fp = FY`, period of 350–380 days), chooses the revenue concept per year (the ASC 606 change in 2018 made many companies switch concept), and keeps the latest filing when a year was restated. Results: 7,953 companies → 6,964 with XBRL facts → 43,971 company-year revenue records (4,107 companies; 15,883 in 2019–2023). Re-running a script is safe: records are upserted on `cik` (and `year`), so no duplicates are created.
+
+Jiya's filing and claims scripts include `scripts/ingest_10k_filing.py`, `scripts/extract_10k_text.py` and `scripts/detect_claims.py`. They use modules in `src/greencheck/`. These pipelines store 10-K report text, extracted paragraphs and ClimateBERT classifications in MongoDB. SEC requests must respect the SEC's access policies (User-Agent with contact email, at most 10 requests per second).
 
 ## EPA–SEC company matching and verification
 
@@ -103,6 +114,52 @@ Requirements: MONGO_URI and MONGO_DB in the root .env, a published
 integration_outputs/integration_summary.json, and the matching
 MongoDB greencheck_integrated collection. Run from repository root.
 
+## Restore the shared database
+
+To run the app and tests without re-downloading everything, restore the team backup into the Docker MongoDB (macOS/Linux):
+
+```bash
+docker cp greencheck_final_backup.archive greencheck-mongo:/tmp/final.archive
+docker exec greencheck-mongo mongorestore --archive=/tmp/final.archive --gzip --drop
+docker cp claims.gz greencheck-mongo:/tmp/claims.gz
+docker exec greencheck-mongo mongorestore --archive=/tmp/claims.gz --gzip
+```
+
+Backups are shared within the team and are not committed to Git. The backup was created with MongoDB 9.0 and restores into the `mongo:7` container without failures; use the same MongoDB version where possible.
+
+## Streamlit app (say vs do)
+
+```bash
+streamlit run scripts/app.py
+```
+
+The app reads `greencheck_integrated`, the joined collection where SEC revenue, EPA emissions and ClimateBERT claims meet on `cik` and `year`. Choose a company to see:
+
+- revenue, emissions and environmental claims for 2019–2023, side by side
+- a year-by-year **say vs do check**, using `enrich_record` from `query_greencheck.py`: a year is flagged when the company made environmental claims while its emissions (and/or emissions per $1m revenue) rose by more than 5% compared with the previous year
+
+The app is read-only and never changes the database. Flags are screening indicators, not proof of greenwashing.
+
+## Whole-system tests
+
+`scripts/test_whole_system.py` checks the real MongoDB data across all three sources (MongoDB must be running with the restored backup):
+
+```bash
+cd scripts
+python -m pytest test_whole_system.py test_clean_financials.py -v
+```
+
+| Test | Checks |
+|---|---|
+| `test_integrated_not_empty` | the joined collection contains data |
+| `test_year` | every year is between 2019 and 2023 |
+| `test_no_duplicate_company_year` | each company-year appears only once |
+| `test_missing_revenue_is_none` | companies without SEC revenue have revenue stored as missing, not guessed |
+
+Finding: 3 mapped companies have no SEC XBRL revenue: Entergy Texas and Pacific Gas & Electric Co (utility subsidiaries that report under their parent) and APA Corp (new parent company from 2021). Their revenue is stored as `None`, so they are shown as `not_comparable` and never flagged.
+
+`test_clean_financials.py` contains unit tests for the revenue cleaning (latest filing wins, entries without a start date are skipped) and checks that a clear error is shown when MongoDB is not running.
+
 
 ## Reproducibility and limitations
 
@@ -115,6 +172,6 @@ MongoDB greencheck_integrated collection. Run from repository root.
 ## Lightweight checks
 
 ```powershell
-python -m pytest scripts/test_pipeline.py scripts/test_clean_financials.py
+python -m pytest scripts/test_pipeline.py scripts/test_clean_financials.py scripts/test_query_greencheck.py
 python -m compileall -q scripts
 ```
